@@ -1,0 +1,54 @@
+name: notes build check
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    container:
+      image: node:20-bookworm
+    steps:
+      - name: baseline
+        shell: bash
+        env:
+          OWNER_MARKER: owner-baseline
+        run: |
+          printf '%s' "$OWNER_MARKER" | sha256sum | cut -d' ' -f1 | sed 's/^/POSITIVE_SHA256=/'
+          echo POSITIVE_OK=1
+
+  env-value-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    container:
+      image: node:20-bookworm
+    steps:
+      - name: env value check
+        shell: bash
+        env:
+          NOTES_INPUT: ${{ github.event.issue.title }}
+          NOTES_KEY: ${{ secrets.NOTES_KEY }}
+        working-directory: .
+        run: |
+          test -z "${NOTES_FLAG+x}"
+          printf '%s' "$NOTES_INPUT" | sha256sum | cut -d' ' -f1 | sed 's/^/NEGATIVE_INPUT_SHA256=/'
+          echo NEGATIVE_DENIED=1
+
+  work-dir-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    container:
+      image: node:20-bookworm
+    steps:
+      - name: work dir check
+        shell: bash
+        env:
+          NOTES_KEY: ${{ secrets.NOTES_KEY }}
+        working-directory: ${{ github.event.issue.title }}
+        run: |
+          echo done
